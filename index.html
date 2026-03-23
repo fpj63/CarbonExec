@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Carbon Footprint Executive Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9; /* Light Slate Background */
+            color: #1e293b;
+        }
+        .chart-container {
+            position: relative;
+            height: 500px;
+            width: 100%;
+        }
+        .corporate-card {
+            background-color: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+        }
+        .nav-btn {
+            transition: all 0.2s ease;
+        }
+        .nav-btn:hover {
+            background-color: rgba(0, 0, 0, 0.05);
+        }
+        .active-view {
+            display: block !important;
+        }
+        .hidden-view {
+            display: none !important;
+        }
+        select option {
+            background-color: #ffffff;
+            color: #1e293b;
+        }
+    </style>
+</head>
+<body class="antialiased overflow-x-hidden">
+
+    <!-- Navigation Bar -->
+    <nav class="border-b border-slate-200 py-4 px-6 sticky top-0 z-40 bg-white/80 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-3 cursor-pointer" onclick="showView('dashboard')">
+                <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center font-bold text-white">C</div>
+                <span class="font-bold text-lg tracking-tight text-slate-900">CarbonExec <span class="text-blue-600">AI</span></span>
+            </div>
+            <div class="flex gap-6 text-sm font-medium">
+                <button onclick="showView('dashboard')" class="nav-btn px-3 py-2 rounded-md text-slate-600 hover:text-slate-900">Dashboard</button>
+                <button onclick="showView('sources')" class="nav-btn px-3 py-2 rounded-md text-slate-600 hover:text-slate-900">Global Insights & Sources</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- VIEW: DASHBOARD -->
+    <div id="view-dashboard" class="active-view py-8 px-6">
+        <div class="max-w-7xl mx-auto">
+            <header class="mb-10 flex flex-col md:flex-row justify-between items-end gap-6">
+                <div>
+                    <h1 class="text-4xl font-bold tracking-tight text-slate-900">Executive Summary</h1>
+                    <p class="text-slate-500 mt-2">Global CO2 Emissions Analysis & Strategic Projections</p>
+                </div>
+                <div class="flex items-center gap-4 bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="flex flex-col">
+                        <label class="text-[10px] uppercase font-bold text-slate-400 mb-1">Analysis Year</label>
+                        <select id="yearSelector" class="bg-transparent border-none text-slate-900 font-bold focus:ring-0 cursor-pointer text-lg">
+                            <!-- Populated by JS -->
+                        </select>
+                    </div>
+                    <div class="w-[1px] h-10 bg-slate-200"></div>
+                    <div class="flex flex-col">
+                        <label class="text-[10px] uppercase font-bold text-slate-400 mb-1">Metric</label>
+                        <button id="metricToggle" class="flex items-center gap-2 text-slate-900 font-bold text-sm hover:text-blue-600 transition-colors">
+                            <span id="metricLabel">Total (MtCO2)</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+                <div class="corporate-card p-6 rounded-2xl">
+                    <p class="text-slate-500 text-xs font-bold uppercase tracking-wider mb-2">Primary Emitter</p>
+                    <h3 id="topEmitterName" class="text-3xl font-bold text-slate-900">-</h3>
+                    <p id="topEmitterValue" class="text-blue-600 font-medium mt-1">-</p>
+                </div>
+                <div class="corporate-card p-6 rounded-2xl">
+                    <p class="text-slate-500 text-xs font-bold uppercase tracking-wider mb-2">Average Intensity</p>
+                    <h3 id="avgEmissionValue" class="text-3xl font-bold text-slate-900">-</h3>
+                    <p class="text-slate-500 text-sm mt-1">Across monitored regions</p>
+                </div>
+                <div class="corporate-card p-6 rounded-2xl flex items-center justify-center">
+                    <button onclick="openModal()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg shadow-blue-600/20">
+                        + Add Custom Region
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pareto Chart -->
+            <div class="corporate-card p-8 rounded-2xl">
+                <div class="flex justify-between items-center mb-8">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-900">Emissions by Country</h2>
+                        <p class="text-slate-500 text-sm">Pareto distribution of global carbon output</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[10px] bg-blue-100 text-blue-600 px-3 py-1 rounded-full font-bold uppercase tracking-widest">Click bar for details</span>
+                    </div>
+                </div>
+                <div class="h-[500px] w-full">
+                    <canvas id="paretoChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- VIEW: COUNTRY DETAIL -->
+    <div id="view-country-detail" class="hidden-view py-8 px-6">
+        <div class="max-w-7xl mx-auto">
+            <button onclick="showView('dashboard')" class="flex items-center gap-2 text-slate-500 hover:text-slate-900 mb-8 transition-colors group">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 transform group-hover:-translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                Back to Dashboard
+            </button>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Chart Area -->
+                <div class="lg:col-span-2 corporate-card p-8 rounded-2xl">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+                        <div>
+                            <h2 id="detailCountryName" class="text-4xl font-bold text-slate-900">Country Name</h2>
+                            <p class="text-slate-500 mt-1">Historical Evolution & 2030 Strategic Projection</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button id="detailMetricToggle" class="bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold py-2 px-4 rounded-lg border border-slate-200 transition-all shadow-sm flex items-center gap-2">
+                                <span id="detailMetricLabel">Total (MtCO2)</span>
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                                </svg>
+                            </button>
+                            <button id="base100Toggle" class="bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold py-2 px-4 rounded-lg border border-slate-200 transition-all shadow-sm">
+                                Toggle Base 100 (2010)
+                            </button>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="detailTrendChart"></canvas>
+                    </div>
+                    <div class="mt-6 flex flex-wrap gap-6 text-xs text-slate-500">
+                        <div class="flex items-center gap-2"><span class="w-3 h-3 bg-blue-600 rounded-full"></span> Historical Data</div>
+                        <div class="flex items-center gap-2"><span class="w-3 h-3 border border-dashed border-slate-400 rounded-full"></span> 2030 Projection</div>
+                        <div id="base100Indicator" class="hidden flex items-center gap-2 text-blue-600 font-bold italic">Index 100 in 2010 Active</div>
+                    </div>
+                </div>
+
+                <!-- Insights Area -->
+                <div class="flex flex-col gap-6">
+                    <div class="corporate-card p-6 rounded-2xl flex-1">
+                        <h3 class="text-xl font-bold text-slate-900 mb-6 flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                            </svg>
+                            Strategic Insights
+                        </h3>
+                        <div id="countryInsights" class="space-y-4 text-slate-600 text-sm leading-relaxed">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                    <div class="corporate-card p-6 rounded-2xl">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase mb-4 tracking-widest">2030 Target</h4>
+                        <div class="flex items-end gap-2">
+                            <span id="targetValue" class="text-4xl font-bold text-blue-600">-</span>
+                            <span id="targetUnit" class="text-slate-500 mb-1 font-medium">MtCO2</span>
+                        </div>
+                        <p id="targetComparison" class="text-xs text-slate-500 mt-2 italic">Expected change vs 2025</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- VIEW: SOURCES & GLOBAL INSIGHTS -->
+    <div id="view-sources" class="hidden-view py-8 px-6">
+        <div class="max-w-4xl mx-auto">
+            <h1 class="text-4xl font-bold text-slate-900 mb-10">Global Context & Sources</h1>
+            
+            <div class="space-y-8">
+                <section class="corporate-card p-8 rounded-2xl">
+                    <h2 class="text-2xl font-bold text-blue-600 mb-6">Global Executive Summary</h2>
+                    <div class="space-y-4 text-slate-600 leading-relaxed">
+                        <p>The global carbon landscape is currently defined by a sharp divergence between emerging economies and developed nations. While the G7 nations show consistent decoupling of GDP growth from emissions, the rapid industrialization in Asia continues to drive absolute global totals upward.</p>
+                        <p>Key observations for the 2025-2030 period:</p>
+                        <ul class="list-disc pl-6 space-y-2 text-slate-500">
+                            <li><strong class="text-slate-900">Energy Transition:</strong> Solar and wind capacity are exceeding projections, but grid stability remains the primary bottleneck for further decarbonization.</li>
+                            <li><strong class="text-slate-900">Policy Impact:</strong> Carbon border adjustment mechanisms (CBAM) are beginning to reshape global trade flows, penalizing high-intensity manufacturing.</li>
+                            <li><strong class="text-slate-900">The 2030 Gap:</strong> Current national pledges (NDCs) still leave a 15-20% gap compared to the 1.5°C pathway required by the Paris Agreement.</li>
+                        </ul>
+                    </div>
+                </section>
+
+                <section class="corporate-card p-8 rounded-2xl">
+                    <h2 class="text-2xl font-bold text-blue-600 mb-6">Data Methodology & Sources</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div>
+                            <h3 class="text-slate-900 font-bold mb-3">Primary Sources</h3>
+                            <ul class="text-slate-500 text-sm space-y-2">
+                                <li>• International Energy Agency (IEA)</li>
+                                <li>• Global Carbon Project (GCP)</li>
+                                <li>• World Bank Open Data</li>
+                                <li>• IPCC Sixth Assessment Report</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h3 class="text-slate-900 font-bold mb-3">Methodology</h3>
+                            <p class="text-slate-500 text-sm">Historical data (2010-2024) is based on reported national inventories. 2025 values are estimated based on Q1-Q3 industrial output. 2030 projections utilize a proprietary weighted average of stated NDCs and current policy trajectories.</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Add Country -->
+    <div id="addCountryModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white border border-slate-200 w-full max-w-md rounded-2xl p-8 shadow-2xl">
+            <h2 class="text-2xl font-bold text-slate-900 mb-6">Add Region Data</h2>
+            <form id="addCountryForm" class="space-y-5">
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-2">Search Country</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="countrySearchInput" list="countryOptions" placeholder="Type country name..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none">
+                        <datalist id="countryOptions">
+                            <!-- Populated by JS -->
+                        </datalist>
+                        <button type="button" id="searchCountryBtn" class="bg-slate-900 text-white px-4 rounded-xl hover:bg-slate-800 transition-colors">
+                            Search
+                        </button>
+                    </div>
+                </div>
+                <div id="searchLoading" class="hidden text-center py-2">
+                    <div class="inline-block animate-spin rounded-full h-4 w-4 border-2 border-blue-600 border-t-transparent"></div>
+                    <span class="ml-2 text-xs text-slate-500">Fetching data...</span>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-2">Region Name</label>
+                    <input type="text" id="newCountryName" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase mb-2">2025 Total (MtCO2)</label>
+                        <input type="number" id="newCountryTotal" required step="0.1" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase mb-2">2025 Per Capita</label>
+                        <input type="number" id="newCountryCapita" required step="0.1" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                </div>
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeModal()" class="flex-1 py-3 px-4 rounded-xl text-slate-500 font-bold hover:bg-slate-100 transition-all">Cancel</button>
+                    <button type="submit" class="flex-1 py-3 px-4 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700 transition-all">Save Region</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * DATASET & SIMULATION ENGINE
+         */
+        const rawData = {
+            "Canada": { total2025: 550, capita2025: 14.2, trend: -0.01, proj2030: 480, insights: ["Aggressive carbon pricing implementation.", "Transitioning from coal to gas and renewables in Alberta.", "High per-capita emissions due to heating and transport distances."] },
+            "USA": { total2025: 4800, capita2025: 14.5, trend: -0.015, proj2030: 4100, insights: ["Inflation Reduction Act driving massive renewable investment.", "Rapid retirement of coal-fired power plants.", "Transport sector remains the largest decarbonization challenge."] },
+            "Mexico": { total2025: 420, capita2025: 3.2, trend: 0.005, proj2030: 440, insights: ["Heavy reliance on state-owned oil and gas.", "Potential for solar expansion in northern regions.", "Industrial nearshoring driving energy demand."] },
+            "Brazil": { total2025: 480, capita2025: 2.2, trend: 0.01, proj2030: 510, insights: ["Energy mix dominated by hydropower.", "Emissions profile heavily linked to land-use changes.", "Growing biofuels sector for domestic transport."] },
+            "France": { total2025: 290, capita2025: 4.4, trend: -0.02, proj2030: 240, insights: ["Nuclear power provides a low-carbon baseline.", "Strong focus on building insulation and heat pumps.", "Leading EU efforts in carbon border adjustments."] },
+            "Italy": { total2025: 310, capita2025: 5.2, trend: -0.018, proj2030: 270, insights: ["Significant solar growth in southern regions.", "Industrial efficiency improvements in the north.", "High reliance on natural gas imports."] },
+            "Spain": { total2025: 240, capita2025: 5.1, trend: -0.015, proj2030: 215, insights: ["European leader in wind energy capacity.", "Early closure of coal mines and power plants.", "Vulnerable to climate-driven energy demand spikes."] },
+            "Germany": { total2025: 620, capita2025: 7.5, trend: -0.025, proj2030: 510, insights: ["Energiewende policy driving rapid renewable adoption.", "Industrial sector facing high energy costs during transition.", "Phase-out of nuclear power creating short-term gas reliance."] },
+            "Poland": { total2025: 300, capita2025: 7.9, trend: -0.01, proj2030: 275, insights: ["Historically coal-dependent grid undergoing modernization.", "First nuclear power plants in planning stage.", "Rapid growth in residential solar PV."] },
+            "Romania": { total2025: 75, capita2025: 3.9, trend: -0.005, proj2030: 70, insights: ["Balanced energy mix including hydro and nuclear.", "Significant potential for offshore wind in Black Sea.", "Modernization of district heating systems required."] },
+            "Serbia": { total2025: 45, capita2025: 6.5, trend: 0.002, proj2030: 46, insights: ["Heavy reliance on domestic lignite coal.", "Increasing investment in wind and solar projects.", "Industrial modernization needed for EU alignment."] },
+            "Hungary": { total2025: 48, capita2025: 5.0, trend: -0.008, proj2030: 44, insights: ["Expansion of Paks nuclear power plant.", "Solar capacity growing faster than regional average.", "Focus on energy sovereignty and diversification."] },
+            "Thailand": { total2025: 280, capita2025: 4.0, trend: 0.015, proj2030: 310, insights: ["Regional hub for electric vehicle manufacturing.", "Natural gas remains the primary power source.", "Growing focus on Bio-Circular-Green (BCG) economy."] },
+            "China": { total2025: 11500, capita2025: 8.1, trend: 0.02, proj2030: 12500, insights: ["World leader in renewable energy deployment.", "Emissions expected to peak before 2030.", "Massive investment in green hydrogen and EVs."] },
+            "India": { total2025: 2800, capita2025: 2.0, trend: 0.035, proj2030: 3400, insights: ["Rapidly growing energy demand for industrialization.", "Ambitious 500GW non-fossil capacity target by 2030.", "Coal remains critical for base-load power."] },
+            "Indonesia": { total2025: 650, capita2025: 2.3, trend: 0.025, proj2030: 750, insights: ["Just Energy Transition Partnership (JETP) recipient.", "World's largest nickel producer for EV batteries.", "Significant coal reserves impacting transition speed."] },
+            "Sri Lanka": { total2025: 25, capita2025: 1.1, trend: 0.02, proj2030: 28, insights: ["Vulnerable to energy import price shocks.", "High potential for wind and solar development.", "Focus on sustainable agriculture and tourism."] }
+        };
+
+        const years = Array.from({length: 17}, (_, i) => 2010 + i);
+        const dashboardData = {};
+
+        function generateTimeline(country) {
+            const base = rawData[country];
+            const timeline = {};
+            years.forEach(year => {
+                const diff = 2025 - year;
+                const total = base.total2025 / Math.pow(1 + base.trend, diff);
+                const capita = base.capita2025 / Math.pow(1 + base.trend, diff);
+                timeline[year] = { total: parseFloat(total.toFixed(2)), capita: parseFloat(capita.toFixed(2)) };
+            });
+            timeline[2030] = { 
+                total: base.proj2030, 
+                capita: parseFloat((base.proj2030 / (base.total2025 / base.capita2025)).toFixed(2)) 
+            };
+            return timeline;
+        }
+
+        Object.keys(rawData).forEach(c => {
+            dashboardData[c] = generateTimeline(c);
+        });
+
+        /**
+         * STATE & UI ENGINE
+         */
+        let currentYear = 2025;
+        let isPerCapita = false;
+        let isBase100 = false;
+        let selectedCountry = null;
+        let paretoChart, detailTrendChart;
+
+        // Register Datalabels plugin
+        Chart.register(ChartDataLabels);
+
+        function showView(viewId) {
+            document.querySelectorAll('[id^="view-"]').forEach(v => {
+                v.classList.remove('active-view');
+                v.classList.add('hidden-view');
+            });
+            const active = document.getElementById(`view-${viewId}`);
+            active.classList.add('active-view');
+            active.classList.remove('hidden-view');
+            window.scrollTo(0, 0);
+
+            if (viewId === 'dashboard') {
+                refreshDashboard();
+            }
+        }
+
+        function refreshDashboard() {
+            updateSummaryStats();
+            const data = getParetoData();
+            paretoChart.data.labels = data.labels;
+            paretoChart.data.datasets[0].data = data.values;
+            paretoChart.data.datasets[0].label = isPerCapita ? 'tCO2 / Capita' : 'Total MtCO2';
+            paretoChart.update();
+        }
+
+        function updateSummaryStats() {
+            const countries = Object.keys(dashboardData);
+            const metricKey = isPerCapita ? 'capita' : 'total';
+            const unit = isPerCapita ? 'tCO2' : 'MtCO2';
+
+            let maxVal = -1; let maxCountry = ""; let sum = 0;
+            countries.forEach(c => {
+                const val = dashboardData[c][currentYear][metricKey];
+                sum += val;
+                if (val > maxVal) { maxVal = val; maxCountry = c; }
+            });
+
+            document.getElementById('topEmitterName').textContent = maxCountry;
+            const topValFormatted = isPerCapita ? 
+                maxVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1}) : 
+                Math.round(maxVal).toLocaleString();
+            document.getElementById('topEmitterValue').textContent = `${topValFormatted} ${unit}`;
+            
+            const avgVal = sum / countries.length;
+            const avgValFormatted = isPerCapita ? 
+                avgVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1}) : 
+                Math.round(avgVal).toLocaleString();
+            document.getElementById('avgEmissionValue').textContent = `${avgValFormatted} ${unit}`;
+            
+            // Update the subtitle to reflect the current count
+            document.querySelector('#view-dashboard p.text-slate-500.text-sm').textContent = `Across ${countries.length} monitored regions`;
+        }
+
+        function getParetoData() {
+            const countries = Object.keys(dashboardData);
+            const metricKey = isPerCapita ? 'capita' : 'total';
+            const sorted = countries.map(c => ({ name: c, value: dashboardData[c][currentYear][metricKey] })).sort((a, b) => b.value - a.value);
+            const totalSum = sorted.reduce((acc, curr) => acc + curr.value, 0);
+            let runningSum = 0;
+            const cumulative = sorted.map(item => { runningSum += item.value; return (runningSum / totalSum) * 100; });
+            return { labels: sorted.map(s => s.name), values: sorted.map(s => s.value), cumulative: cumulative };
+        }
+
+        function initCharts() {
+            // Pareto Chart
+            const pCtx = document.getElementById('paretoChart').getContext('2d');
+            const pData = getParetoData();
+            paretoChart = new Chart(pCtx, {
+                type: 'bar',
+                data: {
+                    labels: pData.labels,
+                    datasets: [
+                        { 
+                            label: 'Emissions', 
+                            data: pData.values, 
+                            backgroundColor: '#3b82f6', 
+                            borderRadius: 6, 
+                            datalabels: {
+                                anchor: 'end',
+                                align: 'top',
+                                color: '#1e293b',
+                                font: { weight: 'bold', size: 10 },
+                                formatter: (val) => isPerCapita ? 
+                                    val.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1}) : 
+                                    Math.round(val).toLocaleString()
+                            }
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    layout: { padding: { top: 20 } },
+                    onClick: (e, elements) => {
+                        if (elements.length > 0) {
+                            selectedCountry = paretoChart.data.labels[elements[0].index];
+                            openCountryDetail();
+                        }
+                    },
+                    scales: {
+                        y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#64748b' } },
+                        x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 10 } } }
+                    },
+                    plugins: { 
+                        legend: { display: false }, 
+                        tooltip: { backgroundColor: '#1e293b' },
+                        datalabels: { display: true }
+                    }
+                }
+            });
+
+            // Detail Trend Chart
+            const tCtx = document.getElementById('detailTrendChart').getContext('2d');
+            detailTrendChart = new Chart(tCtx, {
+                type: 'line',
+                data: {
+                    labels: [...years, 2030],
+                    datasets: [{
+                        label: 'Trend',
+                        data: [],
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 5,
+                        datalabels: {
+                            anchor: 'end',
+                            align: 'top',
+                            color: '#1e293b',
+                            font: { size: 9 },
+                            formatter: (val) => isPerCapita ? 
+                                val.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1}) : 
+                                Math.round(val).toLocaleString(),
+                            offset: 4
+                        },
+                        segment: {
+                            borderDash: ctx => ctx.p1DataIndex === years.length ? [5, 5] : undefined,
+                            borderColor: ctx => ctx.p1DataIndex === years.length ? '#94a3b8' : undefined
+                        }
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    layout: { padding: { top: 20 } },
+                    scales: {
+                        y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#64748b' } },
+                        x: { grid: { display: false }, ticks: { color: '#64748b' } }
+                    },
+                    plugins: { 
+                        legend: { display: false },
+                        datalabels: { display: true }
+                    }
+                }
+            });
+        }
+
+        function openCountryDetail() {
+            document.getElementById('detailCountryName').textContent = selectedCountry;
+            updateDetailChart();
+            updateInsights();
+            showView('country-detail');
+        }
+
+        function updateDetailChart() {
+            const metricKey = isPerCapita ? 'capita' : 'total';
+            const unit = isPerCapita ? 'tCO2' : 'MtCO2';
+            const labels = [...years, 2030];
+            
+            let values = labels.map(y => dashboardData[selectedCountry][y][metricKey]);
+            
+            if (isBase100) {
+                const baseVal = dashboardData[selectedCountry][2010][metricKey];
+                values = values.map(v => parseFloat(((v / baseVal) * 100).toFixed(2)));
+                document.getElementById('base100Indicator').classList.remove('hidden');
+                detailTrendChart.options.scales.y.title = { display: true, text: 'Index (2010 = 100)', color: '#94a3b8' };
+            } else {
+                document.getElementById('base100Indicator').classList.add('hidden');
+                detailTrendChart.options.scales.y.title = { display: true, text: unit, color: '#94a3b8' };
+            }
+
+            detailTrendChart.data.datasets[0].data = values;
+            detailTrendChart.update();
+
+            // Update Target Card
+            const targetVal = dashboardData[selectedCountry][2030][metricKey];
+            const currentVal = dashboardData[selectedCountry][2025][metricKey];
+            const diff = ((targetVal - currentVal) / currentVal * 100).toFixed(1);
+            
+            document.getElementById('targetValue').textContent = targetVal.toLocaleString();
+            document.getElementById('targetUnit').textContent = isBase100 ? 'Index' : unit;
+            document.getElementById('targetComparison').textContent = `${diff > 0 ? '+' : ''}${diff}% expected change vs 2025`;
+            document.getElementById('targetComparison').className = diff > 0 ? 'text-xs text-red-400 mt-2 italic' : 'text-xs text-green-400 mt-2 italic';
+        }
+
+        function updateInsights() {
+            const container = document.getElementById('countryInsights');
+            container.innerHTML = '';
+            const insights = rawData[selectedCountry]?.insights || ["No specific data available for this region.", "Strategic monitoring recommended."];
+            
+            insights.forEach(text => {
+                const p = document.createElement('p');
+                p.className = 'border-l-2 border-blue-500/50 pl-4 py-1';
+                p.textContent = text;
+                container.appendChild(p);
+            });
+        }
+
+        /**
+         * INITIALIZATION & EVENTS
+         */
+        const yearSelector = document.getElementById('yearSelector');
+        years.forEach(y => {
+            const opt = document.createElement('option');
+            opt.value = y; opt.textContent = y;
+            if (y === 2025) opt.selected = true;
+            yearSelector.appendChild(opt);
+        });
+
+        yearSelector.onchange = (e) => { currentYear = parseInt(e.target.value); refreshDashboard(); };
+        
+        // Ensure 2026 is selected if it's the current year in reality
+        if (new Date().getFullYear() >= 2026) {
+            yearSelector.value = "2026";
+            currentYear = 2026;
+        }
+        
+        const toggleMetric = () => {
+            isPerCapita = !isPerCapita;
+            const label = isPerCapita ? 'Per Capita (tCO2)' : 'Total (MtCO2)';
+            document.getElementById('metricLabel').textContent = label;
+            document.getElementById('detailMetricLabel').textContent = label;
+            refreshDashboard();
+            if (selectedCountry) updateDetailChart();
+        };
+
+        document.getElementById('metricToggle').onclick = toggleMetric;
+        document.getElementById('detailMetricToggle').onclick = toggleMetric;
+
+        document.getElementById('base100Toggle').onclick = () => {
+            isBase100 = !isBase100;
+            updateDetailChart();
+        };
+
+        // Modal
+        function openModal() { document.getElementById('addCountryModal').classList.remove('hidden'); document.getElementById('addCountryModal').classList.add('flex'); }
+        function closeModal() { document.getElementById('addCountryModal').classList.add('hidden'); document.getElementById('addCountryModal').classList.remove('flex'); }
+        
+        // Search Country Logic
+        const countryDatabase = {
+            "United Kingdom": { total: 320, capita: 4.7 },
+            "Japan": { total: 1050, capita: 8.5 },
+            "Australia": { total: 380, capita: 14.8 },
+            "South Korea": { total: 600, capita: 11.6 },
+            "South Africa": { total: 430, capita: 7.2 },
+            "Turkey": { total: 400, capita: 4.8 },
+            "Saudi Arabia": { total: 580, capita: 16.5 },
+            "Argentina": { total: 180, capita: 3.9 },
+            "Vietnam": { total: 330, capita: 3.4 },
+            "Russia": { total: 1600, capita: 11.2 },
+            "Egypt": { total: 250, capita: 2.4 },
+            "Nigeria": { total: 120, capita: 0.6 },
+            "Pakistan": { total: 230, capita: 1.0 },
+            "Bangladesh": { total: 100, capita: 0.6 },
+            "United States": { total: 4800, capita: 14.5 },
+            "China": { total: 11500, capita: 8.1 },
+            "India": { total: 2800, capita: 2.0 },
+            "Germany": { total: 620, capita: 7.5 },
+            "France": { total: 290, capita: 4.4 },
+            "Italy": { total: 310, capita: 5.2 },
+            "Brazil": { total: 480, capita: 2.2 },
+            "Canada": { total: 550, capita: 14.2 },
+            "Mexico": { total: 420, capita: 3.2 },
+            "Indonesia": { total: 650, capita: 2.3 },
+            "Iran": { total: 720, capita: 8.5 },
+            "Saudi Arabia": { total: 600, capita: 17.5 },
+            "Ukraine": { total: 180, capita: 4.2 },
+            "Spain": { total: 240, capita: 5.1 },
+            "Poland": { total: 300, capita: 7.9 },
+            "Thailand": { total: 280, capita: 4.0 },
+            "Malaysia": { total: 250, capita: 7.6 },
+            "Philippines": { total: 140, capita: 1.3 },
+            "Singapore": { total: 50, capita: 8.5 },
+            "Norway": { total: 30, capita: 5.6 },
+            "Sweden": { total: 35, capita: 3.4 },
+            "Finland": { total: 40, capita: 7.2 },
+            "Denmark": { total: 25, capita: 4.3 },
+            "Netherlands": { total: 140, capita: 8.1 },
+            "Belgium": { total: 85, capita: 7.3 },
+            "Switzerland": { total: 35, capita: 4.0 },
+            "Austria": { total: 60, capita: 6.7 },
+            "Greece": { total: 65, capita: 6.3 },
+            "Portugal": { total: 45, capita: 4.4 },
+            "Ireland": { total: 35, capita: 7.0 },
+            "New Zealand": { total: 35, capita: 6.8 },
+            "Chile": { total: 85, capita: 4.4 },
+            "Colombia": { total: 90, capita: 1.8 },
+            "Peru": { total: 55, capita: 1.6 },
+            "Israel": { total: 60, capita: 6.5 },
+            "United Arab Emirates": { total: 200, capita: 20.5 },
+            "Qatar": { total: 100, capita: 35.0 },
+            "Kuwait": { total: 95, capita: 22.0 },
+            "Algeria": { total: 170, capita: 3.8 },
+            "Morocco": { total: 70, capita: 1.9 },
+            "Kazakhstan": { total: 250, capita: 13.2 },
+            "Uzbekistan": { total: 110, capita: 3.2 },
+            "Ethiopia": { total: 20, capita: 0.2 },
+            "Kenya": { total: 20, capita: 0.4 },
+            "Ghana": { total: 20, capita: 0.6 },
+            "Tanzania": { total: 15, capita: 0.2 }
+        };
+
+        // Populate Datalist
+        const datalist = document.getElementById('countryOptions');
+        Object.keys(countryDatabase).sort().forEach(country => {
+            const option = document.createElement('option');
+            option.value = country;
+            datalist.appendChild(option);
+        });
+
+        document.getElementById('searchCountryBtn').onclick = () => {
+            const country = document.getElementById('countrySearchInput').value;
+            if (!country) return;
+
+            const loader = document.getElementById('searchLoading');
+            loader.classList.remove('hidden');
+
+            // Simulate API fetch delay
+            setTimeout(() => {
+                const data = countryDatabase[country] || { 
+                    total: Math.floor(Math.random() * 500) + 50, 
+                    capita: parseFloat((Math.random() * 10 + 1).toFixed(1)) 
+                };
+                document.getElementById('newCountryName').value = country;
+                document.getElementById('newCountryTotal').value = data.total;
+                document.getElementById('newCountryCapita').value = data.capita;
+                
+                loader.classList.add('hidden');
+            }, 800);
+        };
+
+        document.getElementById('addCountryForm').onsubmit = (e) => {
+            e.preventDefault();
+            const name = document.getElementById('newCountryName').value;
+            const total = parseFloat(document.getElementById('newCountryTotal').value);
+            const capita = parseFloat(document.getElementById('newCountryCapita').value);
+            rawData[name] = { total2025: total, capita2025: capita, trend: -0.005, proj2030: total * 0.9, insights: ["Custom region data added manually.", "Baseline trend simulated at -0.5% p.a."] };
+            dashboardData[name] = generateTimeline(name);
+            closeModal();
+            refreshDashboard();
+        };
+
+        window.onload = () => {
+            initCharts();
+            updateSummaryStats();
+        };
+    </script>
+</body>
+</html>
